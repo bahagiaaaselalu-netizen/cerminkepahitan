@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cermin Rasa — Pembaca Ekspresi</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..700&family=Space+Grotesk:wght@400;500;700&display=swap');
+
+  :root{
+    --ink:#1b1714;
+    --paper:#f6f1e7;
+    --clay:#c1502e;
+    --moss:#5a6b4f;
+    --gold:#d4a13d;
+    --dusk:#3c3a52;
+    --line: rgba(27,23,20,0.14);
+  }
+
+  *{box-sizing:border-box; margin:0; padding:0;}
+
+  html,body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Space Grotesk', sans-serif;
+    min-height:100vh;
+    overflow-x:hidden;
+  }
+
+  body{
+    background-image:
+      radial-gradient(circle at 12% 8%, rgba(193,80,46,0.06), transparent 40%),
+      radial-gradient(circle at 88% 92%, rgba(90,107,79,0.08), transparent 45%);
+  }
+
+  .wrap{
+    max-width:920px;
+    margin:0 auto;
+    padding: 28px 20px 60px;
+  }
+
+  header{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    border-bottom: 1.5px solid var(--ink);
+    padding-bottom:18px;
+    margin-bottom: 30px;
+    gap: 16px;
+  }
+
+  .brand{
+    font-family:'Fraunces', serif;
+    font-weight:600;
+    font-size: clamp(2rem, 6vw, 3.2rem);
+    line-height:0.95;
+    letter-spacing:-0.01em;
+  }
+  .brand em{
+    font-style:italic;
+    color:var(--clay);
+  }
+
+  .tagline{
+    font-size:0.78rem;
+    text-transform:uppercase;
+    letter-spacing:0.12em;
+    color:var(--ink);
+    opacity:0.55;
+    text-align:right;
+    max-width:200px;
+    line-height:1.5;
+  }
+
+  main{
+    display:grid;
+    grid-template-columns: 1.1fr 0.9fr;
+    gap: 28px;
+  }
+  @media (max-width: 760px){
+    main{ grid-template-columns: 1fr; }
+  }
+
+  .stage{
+    position:relative;
+    border-radius: 18px;
+    overflow:hidden;
+    background:var(--ink);
+    aspect-ratio: 4/3;
+    border: 1.5px solid var(--ink);
+  }
+
+  #video, #overlay{
+    position:absolute;
+    top:0; left:0;
+    width:100%; height:100%;
+    object-fit:cover;
+    transform: scaleX(-1); /* mirror */
+  }
+
+  .stage-empty{
+    position:absolute; inset:0;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:16px;
+    color:var(--paper);
+    text-align:center;
+    padding:24px;
+    z-index:5;
+  }
+  .stage-empty.hidden{ display:none; }
+
+  .stage-empty p{
+    font-size:0.85rem;
+    opacity:0.65;
+    max-width:280px;
+    line-height:1.5;
+  }
+
+  button.primary{
+    font-family:'Space Grotesk', sans-serif;
+    font-weight:500;
+    font-size:0.95rem;
+    background: var(--gold);
+    color: var(--ink);
+    border: none;
+    padding: 13px 26px;
+    border-radius: 999px;
+    cursor:pointer;
+    transition: transform 0.15s ease, background 0.2s ease;
+  }
+  button.primary:hover{ background:#e0b352; transform: translateY(-1px); }
+  button.primary:active{ transform: translateY(0); }
+
+  button.ghost{
+    font-family:'Space Grotesk', sans-serif;
+    font-size:0.8rem;
+    background:transparent;
+    border: 1.3px solid var(--ink);
+    color:var(--ink);
+    padding: 9px 18px;
+    border-radius: 999px;
+    cursor:pointer;
+    opacity:0.7;
+  }
+  button.ghost:hover{ opacity:1; }
+
+  .stage-foot{
+    position:absolute;
+    bottom:14px; left:14px; right:14px;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    z-index: 6;
+  }
+
+  .rec-dot{
+    width:8px; height:8px;
+    border-radius:50%;
+    background:var(--clay);
+    display:inline-block;
+    margin-right:8px;
+    animation: pulse 1.6s infinite ease-in-out;
+  }
+  @keyframes pulse{
+    0%,100%{ opacity:1; }
+    50%{ opacity:0.25; }
+  }
+  .live-tag{
+    background: rgba(27,23,20,0.55);
+    color: var(--paper);
+    font-size:0.72rem;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    padding:6px 12px;
+    border-radius: 999px;
+    backdrop-filter: blur(4px);
+    display:flex;
+    align-items:center;
+  }
+
+  /* ----- panel hasil ----- */
+  .panel{
+    display:flex;
+    flex-direction:column;
+    gap: 18px;
+  }
+
+  .reading{
+    border: 1.5px solid var(--ink);
+    border-radius: 18px;
+    padding: 26px 24px;
+    background: #fffdf8;
+    position:relative;
+    overflow:hidden;
+    min-height: 230px;
+    display:flex;
+    flex-direction:column;
+    justify-content:center;
+  }
+
+  .reading::before{
+    content:"";
+    position:absolute;
+    top:-40px; right:-40px;
+    width:160px; height:160px;
+    border-radius:50%;
+    background: var(--mood-color, var(--gold));
+    opacity:0.13;
+    transition: background 0.6s ease;
+  }
+
+  .eyebrow{
+    font-size:0.72rem;
+    text-transform:uppercase;
+    letter-spacing:0.14em;
+    opacity:0.5;
+    margin-bottom: 10px;
+  }
+
+  .mood-word{
+    font-family:'Fraunces', serif;
+    font-weight:600;
+    font-size: clamp(2.2rem, 7vw, 3.4rem);
+    line-height:1;
+    color: var(--mood-color, var(--ink));
+    transition: color 0.5s ease;
+    margin-bottom: 8px;
+  }
+
+  .mood-desc{
+    font-size:0.92rem;
+    opacity:0.7;
+    max-width: 380px;
+    line-height:1.5;
+  }
+
+  .bars{
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+    border: 1.5px solid var(--ink);
+    border-radius: 18px;
+    padding: 20px 22px;
+    background: #fffdf8;
+  }
+
+  .bar-row{
+    display:grid;
+    grid-template-columns: 90px 1fr 42px;
+    align-items:center;
+    gap: 10px;
+    font-size: 0.82rem;
+  }
+
+  .bar-label{ opacity:0.75; }
+
+  .bar-track{
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(27,23,20,0.08);
+    overflow:hidden;
+  }
+  .bar-fill{
+    height:100%;
+    width:0%;
+    border-radius:999px;
+    transition: width 0.35s ease;
+  }
+
+  .bar-val{
+    text-align:right;
+    font-size:0.78rem;
+    opacity:0.55;
+    font-variant-numeric: tabular-nums;
+  }
+
+  footer{
+    margin-top: 40px;
+    border-top: 1.5px solid var(--line);
+    padding-top: 18px;
+    font-size:0.74rem;
+    opacity:0.45;
+    text-align:center;
+    line-height:1.6;
+  }
+
+  .loading-text{
+    font-size:0.85rem;
+    opacity:0.6;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">Cermin<br><em>Rasa</em></div>
+    <div class="tagline">Pembaca ekspresi wajah secara langsung, dari dalam browser, tanpa data terkirim ke server.</div>
+  </header>
+
+  <main>
+    <div class="stage" id="stage">
+      <video id="video" autoplay muted playsinline></video>
+      <canvas id="overlay"></canvas>
+
+      <div class="stage-empty" id="stageEmpty">
+        <div class="loading-text" id="statusText">Tekan tombol untuk menyalakan kamera</div>
+        <button class="primary" id="startBtn">Nyalakan Kamera</button>
+      </div>
+
+      <div class="stage-foot" id="stageFoot" style="display:none;">
+        <span class="live-tag"><span class="rec-dot"></span>Membaca</span>
+        <button class="ghost" id="stopBtn">Matikan</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="reading" id="readingCard">
+        <div class="eyebrow">Ekspresi terdeteksi</div>
+        <div class="mood-word" id="moodWord">—</div>
+        <div class="mood-desc" id="moodDesc">Nyalakan kamera dan tunjukkan wajahmu. Cermin Rasa akan membaca raut wajahmu secara langsung.</div>
+      </div>
+
+      <div class="bars" id="bars"></div>
+    </div>
+  </main>
+
+  <footer>
+    Diproses sepenuhnya di perangkatmu memakai face-api.js. Tidak ada gambar yang disimpan atau dikirim ke mana pun.
+  </footer>
+</div>
+
+<script src="https://unpkg.com/face-api.js@0.22.2/dist/face-api.min.js"></script>
+<script>
+const MODEL_URL = "https://justadudewhohacks.github.io/face-api.js/models";
+
+const video = document.getElementById('video');
+const overlay = document.getElementById('overlay');
+const startBtn = document.getElementById('startBtn');
+const stopBtn = document.getElementById('stopBtn');
+const stageEmpty = document.getElementById('stageEmpty');
+const stageFoot = document.getElementById('stageFoot');
+const statusText = document.getElementById('statusText');
+const moodWord = document.getElementById('moodWord');
+const moodDesc = document.getElementById('moodDesc');
+const readingCard = document.getElementById('readingCard');
+const barsEl = document.getElementById('bars');
+
+let stream = null;
+let detectInterval = null;
+let modelsLoaded = false;
+
+// Peta ekspresi -> Bahasa Indonesia, warna, dan deskripsi.
+// "malas" dipetakan dari kondisi netral berkepanjangan + energi rendah (tanpa ekspresi kuat lain),
+// karena face-api.js sendiri tidak punya kelas "malas" secara native.
+const MOOD_MAP = {
+  happy:     { label: "Senang",   color: "#d4a13d", desc: "Garis senyum dan otot pipi terangkat — sinyal khas kebahagiaan." },
+  sad:       { label: "Sedih",    color: "#3c3a52", desc: "Ujung bibir menurun, alis sedikit terangkat di tengah — pola wajah sedih." },
+  angry:     { label: "Marah",    color: "#c1502e", desc: "Alis menyatu ke bawah, rahang mengencang — tanda kemarahan." },
+  surprised: { label: "Terkejut", color: "#5a6b4f", desc: "Mata dan mulut terbuka lebar, alis terangkat tinggi — reaksi kejut." },
+  fearful:   { label: "Takut",    color: "#6b4f6b", desc: "Mata melebar, alis tertarik ke atas dan ke dalam — pola ketakutan." },
+  disgusted: { label: "Jijik",    color: "#7a6a3c", desc: "Hidung berkerut, bibir atas tertarik — ekspresi rasa jijik." },
+  neutral:   { label: "Netral",   color: "#8a8378", desc: "Wajah dalam keadaan datar, tanpa ekspresi yang menonjol." },
+  lazy:      { label: "Malas",    color: "#a99a7c", desc: "Netral berkepanjangan dengan kelopak mata rendah — energi tampak lesu." },
+};
+
+function setStatus(t){ statusText.textContent = t; }
+
+async function loadModels(){
+  setStatus("Memuat model deteksi wajah…");
+  try{
+    await Promise.all([
+      faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+      faceapi.nets.faceExpressionNet.loadFromUri(MODEL_URL),
+    ]);
+    modelsLoaded = true;
+  } catch(err){
+    console.error("Gagal memuat model:", err);
+    throw new Error("MODEL_LOAD_FAILED");
+  }
+}
+
+async function startCamera(){
+  startBtn.disabled = true;
+  try{
+    if(!modelsLoaded) await loadModels();
+  } catch(err){
+    setStatus("Gagal memuat model deteksi (koneksi ke CDN terblokir). Coba buka file ini langsung di browser HP/laptop, bukan di pratinjau dalam aplikasi.");
+    startBtn.disabled = false;
+    return;
+  }
+
+  try{
+    setStatus("Meminta izin kamera…");
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio:false });
+    video.srcObject = stream;
+    await video.play();
+
+    overlay.width = video.videoWidth || 640;
+    overlay.height = video.videoHeight || 480;
+
+    stageEmpty.classList.add('hidden');
+    stageFoot.style.display = 'flex';
+
+    runDetectionLoop();
+  } catch(err){
+    console.error("Gagal akses kamera:", err);
+    setStatus("Kamera tidak bisa diakses. Periksa izin kamera untuk browser ini di setelan HP, lalu coba lagi.");
+    startBtn.disabled = false;
+  }
+}
+
+function stopCamera(){
+  if(detectInterval) clearInterval(detectInterval);
+  if(stream){
+    stream.getTracks().forEach(t => t.stop());
+    stream = null;
+  }
+  stageEmpty.classList.remove('hidden');
+  stageFoot.style.display = 'none';
+  startBtn.disabled = false;
+  setStatus("Tekan tombol untuk menyalakan kamera");
+  moodWord.textContent = "—";
+  moodDesc.textContent = "Nyalakan kamera dan tunjukkan wajahmu. Cermin Rasa akan membaca raut wajahmu secara langsung.";
+  readingCard.style.setProperty('--mood-color', '#d4a13d');
+  barsEl.innerHTML = "";
+  const ctx = overlay.getContext('2d');
+  ctx.clearRect(0,0,overlay.width, overlay.height);
+}
+
+// melacak berapa lama berturut-turut wajah berada di kondisi "netral" tanpa ekspresi kuat lain,
+// untuk menyimpulkan "malas" secara heuristik.
+let neutralStreak = 0;
+const NEUTRAL_STREAK_FOR_LAZY = 6; // ~6 deteksi berturut-turut (sekitar 3-4 detik)
+
+function runDetectionLoop(){
+  detectInterval = setInterval(async () => {
+    if(!video.videoWidth) return;
+
+    const detection = await faceapi
+      .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.4 }))
+      .withFaceExpressions();
+
+    const ctx = overlay.getContext('2d');
+    ctx.clearRect(0,0,overlay.width, overlay.height);
+
+    if(!detection){
+      neutralStreak = 0;
+      moodWord.textContent = "Wajah tidak terdeteksi";
+      moodDesc.textContent = "Pastikan wajahmu terlihat jelas dan cukup cahaya.";
+      barsEl.innerHTML = "";
+      return;
+    }
+
+    // kotak wajah
+    const box = detection.detection.box;
+    ctx.strokeStyle = "rgba(212,161,61,0.9)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(box.x, box.y, box.width, box.height);
+
+    const expressions = detection.expressions;
+    let entries = Object.entries(expressions).sort((a,b)=>b[1]-a[1]);
+    let [topKey, topVal] = entries[0];
+
+    // heuristik "malas": netral dominan & cukup lama berturut-turut & skor tidak terlalu tinggi (≈ datar/lesu)
+    if(topKey === "neutral"){
+      neutralStreak++;
+    } else {
+      neutralStreak = 0;
+    }
+
+    let displayKey = topKey;
+    if(neutralStreak >= NEUTRAL_STREAK_FOR_LAZY && topVal < 0.9){
+      displayKey = "lazy";
+    }
+
+    const mood = MOOD_MAP[displayKey] || MOOD_MAP.neutral;
+    moodWord.textContent = mood.label;
+    moodDesc.textContent = mood.desc;
+    readingCard.style.setProperty('--mood-color', mood.color);
+
+    // render bar untuk semua ekspresi asli (urut dari tertinggi)
+    barsEl.innerHTML = entries.map(([key,val]) => {
+      const m = MOOD_MAP[key] || { label:key, color:"#999" };
+      const pct = Math.round(val*100);
+      return `
+        <div class="bar-row">
+          <div class="bar-label">${m.label}</div>
+          <div class="bar-track"><div class="bar-fill" style="width:${pct}%; background:${m.color};"></div></div>
+          <div class="bar-val">${pct}%</div>
+        </div>`;
+    }).join("");
+
+  }, 600);
+}
+
+startBtn.addEventListener('click', startCamera);
+stopBtn.addEventListener('click', stopCamera);
+
+window.addEventListener('beforeunload', stopCamera);
+</script>
+</body>
+</html>
